@@ -1,0 +1,399 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import * as DocumentPicker from "expo-document-picker";
+import { importResume } from "./src/resume/importResume";
+import { demoResume } from "./src/resume/demo";
+import { analyzeResume } from "./src/resume/analysis";
+import { Application, Resume } from "./src/model";
+import { Button, Icon, IconName } from "./src/components";
+import { colors as c } from "./src/theme";
+import { st } from "./src/styles";
+import { readData, writeData } from "./src/storage";
+import { HomeScreen } from "./src/HomeScreen";
+import { ResumeScreen } from "./src/ResumeScreen";
+import { MatchScreen } from "./src/MatchScreen";
+import { ApplicationsScreen } from "./src/ApplicationsScreen";
+import { ApplicationEditor } from "./src/ApplicationEditor";
+
+import { Slot, router, usePathname } from "expo-router";
+import { ScreenContext, Tab } from "./src/ScreenContext";
+const routes = {
+  Home: "/",
+  Resume: "/resume",
+  Match: "/match",
+  Applications: "/applications",
+} as const;
+const tabs: { name: Tab; icon: IconName }[] = [
+  { name: "Home", icon: "grid" },
+  { name: "Resume", icon: "file-text" },
+  { name: "Match", icon: "crosshair" },
+  { name: "Applications", icon: "briefcase" },
+];
+const emptyApplication = (): Application => ({
+  id: "",
+  company: "",
+  title: "",
+  date: new Date().toISOString().slice(0, 10),
+  link: "",
+  notes: "",
+  score: null,
+  status: "Saved",
+  location: "",
+});
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <CareerPilot />
+    </SafeAreaProvider>
+  );
+}
+function CareerPilot() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 800;
+  const pathname = usePathname();
+  const tab: Tab =
+    (Object.keys(routes) as Tab[]).find((key) => routes[key] === pathname) ??
+    "Home";
+  const setTab = (next: Tab) => router.navigate(routes[next]);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [resume, setResume] = useState<Resume | null>(null);
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [editor, setEditor] = useState<Application | null>(null);
+  const [jd, setJd] = useState("");
+  const [matched, setMatched] = useState(false);
+  const [matchError, setMatchError] = useState("");
+  const [picking, setPicking] = useState(false);
+  const [resumeError, setResumeError] = useState("");
+  const [listVersion, setListVersion] = useState(0);
+  const scroll = useRef<ScrollView>(null);
+  const writes = useRef(Promise.resolve());
+  const load = async () => {
+    try {
+      const data = await readData();
+      setApplications(data.applications);
+      setResume(data.resume);
+      setReady(true);
+    } catch {
+      setLoadError(true);
+    }
+  };
+  useEffect(() => {
+    let active = true;
+    readData()
+      .then((data) => {
+        if (!active) return;
+        setApplications(data.applications);
+        setResume(data.resume);
+        setReady(true);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    writes.current = writes.current
+      .then(() => writeData({ applications, resume }))
+      .catch(() =>
+        setNotice(
+          "Could not save to this device. Your changes remain in this session.",
+        ),
+      );
+  }, [applications, resume, ready]);
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [tab]);
+  const go = (next: Tab) => {
+    setTab(next);
+    setNotice("");
+  };
+  const selectResume = async () => {
+    setPicking(true);
+    setResumeError("");
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          "application/pdf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "text/plain",
+        ],
+        copyToCacheDirectory: true,
+        base64: false,
+      });
+      if (!result.canceled) {
+        const file = result.assets[0];
+        setResume(null);
+        setMatched(false);
+        try {
+          setResume(await importResume(file));
+          setNotice("Resume text extracted locally. Select Analyze Resume to review it.");
+        } catch (error) {
+          setResumeError(`${file.name}: ${error instanceof Error ? error.message : "Unable to read this file. Try DOCX or UTF-8 TXT."}`);
+        }
+      }
+    } catch {
+      setResumeError(
+        "The file picker could not open. Try again or use the sample resume.",
+      );
+    } finally {
+      setPicking(false);
+    }
+  };
+  const sample = () => {
+    setResume(demoResume());
+    setResumeError("");
+    setMatched(false);
+    setNotice("Demo Resume selected. Analyze its actual fictional content using the same rules as an upload.");
+  };
+  const analyze = () => {
+    if (!resume?.text) return;
+    try {
+      setResume({ ...resume, analysis: analyzeResume(resume.text) });
+      setResumeError("");
+    } catch (error) {
+      setResumeError(error instanceof Error ? error.message : "Analysis failed.");
+    }
+  };
+  const save = (app: Application) => {
+    setApplications((prev) =>
+      app.id
+        ? prev.map((a) => (a.id === app.id ? app : a))
+        : [
+            {
+              ...app,
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            },
+            ...prev,
+          ],
+    );
+    setEditor(null);
+    setListVersion((v) => v + 1);
+    setTab("Applications");
+    setNotice(
+      app.id
+        ? "Application updated."
+        : "Application saved. Your next move starts here.",
+    );
+  };
+  const match = () => {
+    if (!resume) {
+      setMatchError("Select a resume in the Resume tab first.");
+      return;
+    }
+    if (jd.trim().length < 40) {
+      setMatchError("Add a job description with at least 40 characters.");
+      return;
+    }
+    setMatchError("");
+    setMatched(true);
+  };
+  const renderScreen = (screen: Tab) => (
+    <>
+      {screen === "Home" && (
+        <HomeScreen
+          wide={wide}
+          applications={applications}
+          go={go}
+          edit={setEditor}
+          add={() => setEditor(emptyApplication())}
+        />
+      )}
+      {screen === "Resume" && (
+        <ResumeScreen
+          wide={wide}
+          resume={resume}
+          picking={picking}
+          error={resumeError}
+          analyze={analyze}
+          select={() => void selectResume()}
+          sample={sample}
+          remove={() => {
+            setResume(null);
+            setResumeError("");
+            setMatched(false);
+          }}
+          next={() => go("Match")}
+        />
+      )}
+      {screen === "Match" && (
+        <MatchScreen
+          wide={wide}
+          resume={resume}
+          jd={jd}
+          setJd={(value) => {
+            setJd(value);
+            setMatched(false);
+            setMatchError("");
+          }}
+          matched={matched}
+          error={matchError}
+          match={match}
+          select={() => go("Resume")}
+          save={() =>
+            setEditor({
+              ...emptyApplication(),
+              score: 84,
+              notes:
+                "Illustrative demo match: 84%. Not an assessment of this application.\n\nJob description:\n" +
+                jd,
+            })
+          }
+        />
+      )}
+      {screen === "Applications" && (
+        <ApplicationsScreen
+          key={listVersion}
+          wide={wide}
+          applications={applications}
+          edit={setEditor}
+          add={() => setEditor(emptyApplication())}
+        />
+      )}
+    </>
+  );
+  if (!ready)
+    return (
+      <SafeAreaView style={[st.root, st.center]}>
+        <Icon name="compass" size={42} color={c.primary} />
+        <Text style={st.title}>CareerPilot AI</Text>
+        {loadError ? (
+          <>
+            <Text style={st.body}>
+              Your saved data could not be loaded. It has not been overwritten.
+            </Text>
+            <Button
+              title="Retry loading"
+              onPress={() => {
+                setLoadError(false);
+                void load();
+              }}
+            />
+          </>
+        ) : (
+          <ActivityIndicator color={c.primary} />
+        )}
+      </SafeAreaView>
+    );
+  return (
+    <SafeAreaView
+      style={[st.root, { backgroundColor: c.navy }]}
+      edges={["top", "left", "right"]}
+    >
+      <StatusBar style="light" />
+      <View style={st.header}>
+        <View style={st.headerInner}>
+          <View style={st.brand}>
+            <View style={st.brandIcon}>
+              <Icon name="compass" color={c.white} size={25} />
+            </View>
+            <View>
+              <Text style={st.brandName}>
+                CareerPilot <Text style={{ color: c.accent }}>AI</Text>
+              </Text>
+              <Text style={st.tagline}>Improve. Match. Track.</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 27 }}>
+            {wide && (
+              <Text style={[st.miniLabel, { color: c.accent }]}>
+                ● YOUR CAREER, IN MOTION
+              </Text>
+            )}
+            <View style={st.avatar}>
+              <Text style={st.avatarText}>AM</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1, backgroundColor: c.bg }}
+        contentContainerStyle={[st.content, !wide && { paddingHorizontal: 20 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {notice !== "" && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss notification"
+            onPress={() => setNotice("")}
+            style={st.notice}
+          >
+            <Icon name="info" color={c.primary} size={17} />
+            <Text style={[st.body, { flex: 1, fontSize: 12 }]}>{notice}</Text>
+            <Icon name="x" size={16} />
+          </Pressable>
+        )}
+        <ScreenContext.Provider value={renderScreen}>
+          <Slot />
+        </ScreenContext.Provider>
+        <View style={st.footer}>
+          <View style={st.footerLine} />
+          <Icon name="compass" size={15} color="#8193AD" />
+          <Text style={st.footerText}>A little better. A little closer.</Text>
+          <View style={st.footerLine} />
+        </View>
+      </ScrollView>
+      <SafeAreaView edges={["bottom"]} style={st.navContainer}>
+        <View style={st.nav}>
+          {tabs.map((item) => (
+            <Pressable
+              key={item.name}
+              accessibilityRole="tab"
+              accessibilityLabel={item.name}
+              accessibilityState={{ selected: item.name === tab }}
+              onPress={() => go(item.name)}
+              style={st.navItem}
+            >
+              <View
+                style={[
+                  st.navIcon,
+                  item.name === tab && { backgroundColor: "#E6EFFF" },
+                ]}
+              >
+                <Icon
+                  name={item.icon}
+                  size={21}
+                  color={item.name === tab ? c.primary : "#71829B"}
+                />
+              </View>
+              <Text
+                style={[
+                  st.navLabel,
+                  item.name === tab && { color: c.primary, fontWeight: "700" },
+                ]}
+              >
+                {item.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </SafeAreaView>
+      {editor && (
+        <ApplicationEditor
+          application={editor}
+          onClose={() => setEditor(null)}
+          onSave={save}
+          onDelete={() => {
+            setApplications((prev) => prev.filter((a) => a.id !== editor.id));
+            setEditor(null);
+            setNotice("Application removed.");
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
