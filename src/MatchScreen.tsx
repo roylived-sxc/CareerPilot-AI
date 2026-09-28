@@ -5,12 +5,15 @@ import { Button, Card, DemoNote, Icon } from "./components";
 import { PageHeading, ResultList } from "./shared";
 import { st } from "./styles";
 import { colors as c } from "./theme";
+import { MatchResult } from "./match";
+
 export function MatchScreen({
   wide,
   resume,
   jd,
   setJd,
   matched,
+  matchResult,
   error,
   match,
   select,
@@ -21,6 +24,7 @@ export function MatchScreen({
   jd: string;
   setJd: (v: string) => void;
   matched: boolean;
+  matchResult: MatchResult | null;
   error: string;
   match: () => void;
   select: () => void;
@@ -47,7 +51,7 @@ export function MatchScreen({
               </Pressable>
             </View>
             <Text style={st.body}>
-              Paste a job description to explore a sample comparison.
+              Paste a job description to compare against your selected resume.
             </Text>
             <TextInput
               accessibilityLabel="Job description"
@@ -82,7 +86,7 @@ export function MatchScreen({
               </Text>
             )}
             <Button title="Match Resume" icon="crosshair" onPress={match} />
-            <DemoNote text="Demo mode: this shows a fixed sample comparison, regardless of the text or resume selected." />
+            <DemoNote text="Evaluates extracted resume text against this job description locally on your device." />
           </Card>
           <View style={st.tip}>
             <Icon name="check-circle" color={c.primary} />
@@ -93,59 +97,64 @@ export function MatchScreen({
           </View>
         </View>
         <View style={{ flex: wide ? 1.1 : undefined, gap: 18 }}>
-          {matched ? (
+          {matched && matchResult ? (
             <>
               <Card>
                 <View style={st.rowBetween}>
                   <Text style={st.sectionTitle}>Match Score</Text>
                   <View style={st.demoPill}>
-                    <Text style={st.demoPillText}>SAMPLE RESULT</Text>
+                    <Text style={st.demoPillText}>DETERMINISTIC MATCH</Text>
                   </View>
                 </View>
                 <View style={st.scoreRow}>
                   <View style={st.scoreCircle}>
                     <Text style={st.scoreNumber}>
-                      84<Text style={{ fontSize: 19 }}>%</Text>
+                      {matchResult.score}
+                      <Text style={{ fontSize: 19 }}>%</Text>
                     </Text>
                   </View>
                   <View style={{ flex: 1, gap: 7 }}>
-                    <Text style={st.sectionTitle}>Promising alignment</Text>
-                    <Text style={st.body}>
-                      Sample comparison for a Product Designer role.
-                    </Text>
+                    <Text style={st.sectionTitle}>{matchResult.headline}</Text>
+                    <Text style={st.body}>{matchResult.summary}</Text>
                   </View>
                 </View>
-                <DemoNote text="Illustrative only. This percentage is not calculated from your uploaded resume or job description." />
+                <DemoNote
+                  text={`Calculated by evaluating ${matchResult.totalRequirements} detected requirements against your resume text. No data leaves this device.`}
+                />
               </Card>
               <Card>
                 <ResultList
                   title="Matched Requirements"
                   icon="check-circle"
-                  items={[
-                    "Figma, wireframing & interactive prototypes",
-                    "User research & usability testing",
-                    "Cross-functional product collaboration",
-                  ]}
+                  items={
+                    matchResult.matchedRequirements.length
+                      ? matchResult.matchedRequirements.map((r) => ({
+                          label: r.label,
+                          evidence: r.evidence,
+                        }))
+                      : [
+                          "No direct keyword or requirement matches identified yet.",
+                        ]
+                  }
                 />
                 <View style={st.divider} />
                 <ResultList
                   title="Missing or Weak Requirements"
                   icon="alert-circle"
                   warning
-                  items={[
-                    "Accessibility expertise is not evidenced in the sample.",
-                    "Design-system ownership needs stronger examples.",
-                  ]}
+                  items={
+                    matchResult.missingRequirements.length
+                      ? matchResult.missingRequirements.map((r) => r.label)
+                      : [
+                          "All identified requirements are covered in your resume.",
+                        ]
+                  }
                 />
                 <View style={st.divider} />
                 <ResultList
                   title="Recommendations"
                   icon="arrow-up-right"
-                  items={[
-                    "If you have relevant accessibility work, describe the specific checks you performed.",
-                    "Clarify your actual role in a design-system project, if applicable.",
-                    "For skills you don’t yet have, build a learning plan. Never claim unearned skills or experience.",
-                  ]}
+                  items={matchResult.recommendations}
                 />
                 <Button
                   title="Save as application"
@@ -173,15 +182,15 @@ export function MatchScreen({
                 The right fit starts here.
               </Text>
               <Text style={[st.body, { textAlign: "center", maxWidth: 290 }]}>
-                Add a resume and a job description to see an illustrative match,
-                strengths, and opportunities to improve.
+                Add a resume and a job description to calculate your match
+                score, strengths, and opportunities to improve.
               </Text>
               <View style={st.matchSteps}>
                 <Text style={st.miniLabel}>YOUR RESUME</Text>
                 <Icon name="plus" size={14} color={c.muted} />
                 <Text style={st.miniLabel}>THE OPPORTUNITY</Text>
               </View>
-              <DemoNote text="No external AI services. No data leaves the app." />
+              <DemoNote text="No external AI services. All matching is calculated locally on this device." />
             </Card>
           )}
         </View>

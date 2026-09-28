@@ -102,30 +102,44 @@ export function ResultList({
 }: {
   title: string;
   icon: IconName;
-  items: string[];
+  items: (string | { label: string; evidence?: string })[];
   warning?: boolean;
 }) {
   return (
     <View style={{ gap: 13 }}>
       <Text style={st.quickTitle}>{title}</Text>
-      {items.map((item) => (
-        <View key={item} style={{ flexDirection: "row", gap: 10 }}>
-          <Icon
-            name={icon}
-            size={16}
-            color={
-              warning
-                ? c.orange
-                : icon === "check-circle"
-                  ? c.success
-                  : c.primary
-            }
-          />
-          <Text style={[st.body, { flex: 1, fontSize: 13, marginTop: -3 }]}>
-            {item}
-          </Text>
-        </View>
-      ))}
+      {items.map((item, index) => {
+        const isObj = typeof item === "object";
+        const label = isObj ? item.label : item;
+        const evidence = isObj ? item.evidence : undefined;
+        return (
+          <View key={label + index} style={{ flexDirection: "row", gap: 10 }}>
+            <Icon
+              name={icon}
+              size={16}
+              color={
+                warning
+                  ? c.orange
+                  : icon === "check-circle"
+                    ? c.success
+                    : c.primary
+              }
+            />
+            <View style={{ flex: 1, gap: 3, marginTop: -3 }}>
+              <Text style={[st.body, { fontSize: 13, color: c.ink }]}>
+                {label}
+              </Text>
+              {evidence ? (
+                <Text
+                  style={[st.footnote, { fontStyle: "italic", color: c.muted }]}
+                >
+                  Evidence: “{evidence}”
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }

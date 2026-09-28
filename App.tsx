@@ -23,6 +23,7 @@ import { ResumeScreen } from "./src/ResumeScreen";
 import { MatchScreen } from "./src/MatchScreen";
 import { ApplicationsScreen } from "./src/ApplicationsScreen";
 import { ApplicationEditor } from "./src/ApplicationEditor";
+import { matchResumeToJob, MatchResult } from "./src/match";
 
 import { Slot, router, usePathname } from "expo-router";
 import { ScreenContext, Tab } from "./src/ScreenContext";
@@ -72,6 +73,7 @@ function CareerPilot() {
   const [editor, setEditor] = useState<Application | null>(null);
   const [jd, setJd] = useState("");
   const [matched, setMatched] = useState(false);
+  const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [matchError, setMatchError] = useState("");
   const [picking, setPicking] = useState(false);
   const [resumeError, setResumeError] = useState("");
@@ -138,11 +140,16 @@ function CareerPilot() {
         const file = result.assets[0];
         setResume(null);
         setMatched(false);
+        setMatchResult(null);
         try {
           setResume(await importResume(file));
-          setNotice("Resume text extracted locally. Select Analyze Resume to review it.");
+          setNotice(
+            "Resume text extracted locally. Select Analyze Resume to review it.",
+          );
         } catch (error) {
-          setResumeError(`${file.name}: ${error instanceof Error ? error.message : "Unable to read this file. Try DOCX or UTF-8 TXT."}`);
+          setResumeError(
+            `${file.name}: ${error instanceof Error ? error.message : "Unable to read this file. Try DOCX or UTF-8 TXT."}`,
+          );
         }
       }
     } catch {
@@ -157,7 +164,10 @@ function CareerPilot() {
     setResume(demoResume());
     setResumeError("");
     setMatched(false);
-    setNotice("Demo Resume selected. Analyze its actual fictional content using the same rules as an upload.");
+    setMatchResult(null);
+    setNotice(
+      "Demo Resume selected. Analyze its actual fictional content using the same rules as an upload.",
+    );
   };
   const analyze = () => {
     if (!resume?.text) return;
@@ -165,7 +175,9 @@ function CareerPilot() {
       setResume({ ...resume, analysis: analyzeResume(resume.text) });
       setResumeError("");
     } catch (error) {
-      setResumeError(error instanceof Error ? error.message : "Analysis failed.");
+      setResumeError(
+        error instanceof Error ? error.message : "Analysis failed.",
+      );
     }
   };
   const save = (app: Application) => {
@@ -194,12 +206,28 @@ function CareerPilot() {
       setMatchError("Select a resume in the Resume tab first.");
       return;
     }
+    if (!resume.text || resume.text.trim().length < 10) {
+      setMatchError(
+        "The selected resume contains no readable text. Please re-import or select another resume.",
+      );
+      return;
+    }
     if (jd.trim().length < 40) {
       setMatchError("Add a job description with at least 40 characters.");
       return;
     }
-    setMatchError("");
-    setMatched(true);
+    try {
+      const result = matchResumeToJob(resume.text, jd);
+      setMatchResult(result);
+      setMatched(true);
+      setMatchError("");
+    } catch (error) {
+      setMatchError(
+        error instanceof Error ? error.message : "Matching failed.",
+      );
+      setMatchResult(null);
+      setMatched(false);
+    }
   };
   const renderScreen = (screen: Tab) => (
     <>
@@ -225,6 +253,7 @@ function CareerPilot() {
             setResume(null);
             setResumeError("");
             setMatched(false);
+            setMatchResult(null);
           }}
           next={() => go("Match")}
         />
@@ -237,21 +266,40 @@ function CareerPilot() {
           setJd={(value) => {
             setJd(value);
             setMatched(false);
+            setMatchResult(null);
             setMatchError("");
           }}
           matched={matched}
+          matchResult={matchResult}
           error={matchError}
           match={match}
           select={() => go("Resume")}
-          save={() =>
+          save={() => {
+            const score = matchResult ? matchResult.score : null;
+            const headline = matchResult ? ` (${matchResult.headline})` : "";
+            const matchedList =
+              matchResult?.matchedRequirements.map((r) => r.label).join(", ") ||
+              "None";
+            const missingList =
+              matchResult?.missingRequirements.map((r) => r.label).join(", ") ||
+              "None";
+            const notesContent = [
+              score !== null ? `Match score: ${score}%${headline}` : "",
+              `Matched requirements: ${matchedList}`,
+              `Missing requirements: ${missingList}`,
+              "",
+              "Job description:",
+              jd,
+            ]
+              .filter(Boolean)
+              .join("\n");
+
             setEditor({
               ...emptyApplication(),
-              score: 84,
-              notes:
-                "Illustrative demo match: 84%. Not an assessment of this application.\n\nJob description:\n" +
-                jd,
-            })
-          }
+              score,
+              notes: notesContent,
+            });
+          }}
         />
       )}
       {screen === "Applications" && (
