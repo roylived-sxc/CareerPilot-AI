@@ -9,6 +9,8 @@ import { MatchResult } from "./match";
 
 export function MatchScreen({
   wide,
+  busy,
+  matching,
   resume,
   jd,
   setJd,
@@ -20,6 +22,8 @@ export function MatchScreen({
   save,
 }: {
   wide: boolean;
+  busy: boolean;
+  matching: boolean;
   resume: Resume | null;
   jd: string;
   setJd: (v: string) => void;
@@ -44,6 +48,7 @@ export function MatchScreen({
               <Text style={st.sectionTitle}>The opportunity</Text>
               <Pressable
                 accessibilityRole="button"
+                disabled={busy}
                 onPress={() => setJd(sampleJD)}
                 style={{ paddingVertical: 10 }}
               >
@@ -56,6 +61,7 @@ export function MatchScreen({
             <TextInput
               accessibilityLabel="Job description"
               multiline
+              editable={!busy}
               textAlignVertical="top"
               value={jd}
               onChangeText={setJd}
@@ -85,7 +91,12 @@ export function MatchScreen({
                 {error}
               </Text>
             )}
-            <Button title="Match Resume" icon="crosshair" onPress={match} />
+            <Button
+              title={matching ? "Matching…" : "Match Resume"}
+              disabled={busy}
+              icon="crosshair"
+              onPress={match}
+            />
             <DemoNote text="Evaluates extracted resume text against this job description locally on your device." />
           </Card>
           <View style={st.tip}>
@@ -158,6 +169,7 @@ export function MatchScreen({
                 />
                 <Button
                   title="Save as application"
+                  disabled={busy}
                   icon="plus"
                   onPress={save}
                 />

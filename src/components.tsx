@@ -50,6 +50,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={title}
       disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       style={({ pressed }) => [
         s.button,

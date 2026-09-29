@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Linking,
@@ -31,11 +31,13 @@ export function ApplicationEditor({
   );
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const submitted = useRef(false);
   const update = (key: keyof Application, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     setError("");
   };
   const submit = () => {
+    if (submitted.current) return;
     const next = {
       ...draft,
       company: draft.company.trim(),
@@ -46,7 +48,10 @@ export function ApplicationEditor({
     };
     const issue = validateApplication(next);
     if (issue) setError(issue);
-    else onSave(next);
+    else {
+      submitted.current = true;
+      onSave(next);
+    }
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -56,7 +61,7 @@ export function ApplicationEditor({
       >
         <SafeAreaView style={st.modalCard}>
           <View style={st.modalHeader}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={st.eyebrow}>YOUR CAREER PIPELINE</Text>
               <Text style={st.sectionTitle}>
                 {draft.id ? "Application details" : "Save an opportunity"}
@@ -72,6 +77,7 @@ export function ApplicationEditor({
             </Pressable>
           </View>
           <ScrollView
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 24, gap: 18 }}
           >
@@ -124,7 +130,10 @@ export function ApplicationEditor({
               value={score}
               keyboardType="decimal-pad"
               placeholder="e.g. 84"
-              onChangeText={setScore}
+              onChangeText={(value) => {
+                setScore(value);
+                setError("");
+              }}
             />
             <View style={{ gap: 10 }}>
               <Text style={st.smallStrong}>Application status</Text>

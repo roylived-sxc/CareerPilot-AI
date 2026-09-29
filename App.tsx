@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -18,6 +20,7 @@ import { Button, Icon, IconName } from "./src/components";
 import { colors as c } from "./src/theme";
 import { st } from "./src/styles";
 import { readData, writeData } from "./src/storage";
+import { createSaveQueue } from "./src/saveQueue";
 import { HomeScreen } from "./src/HomeScreen";
 import { ResumeScreen } from "./src/ResumeScreen";
 import { MatchScreen } from "./src/MatchScreen";
@@ -76,15 +79,25 @@ function CareerPilot() {
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [matchError, setMatchError] = useState("");
   const [picking, setPicking] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [matching, setMatching] = useState(false);
+  const operation = useRef(false);
+  const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">(
+    "saved",
+  );
+  const [saveRetry, setSaveRetry] = useState(0);
   const [resumeError, setResumeError] = useState("");
   const [listVersion, setListVersion] = useState(0);
   const scroll = useRef<ScrollView>(null);
-  const writes = useRef(Promise.resolve());
+  const [enqueueSave] = useState(() =>
+    createSaveQueue(writeData, setSaveStatus),
+  );
   const load = async () => {
     try {
       const data = await readData();
       setApplications(data.applications);
       setResume(data.resume);
+      setJd(data.draftJD ?? "");
       setReady(true);
     } catch {
       setLoadError(true);
@@ -97,6 +110,7 @@ function CareerPilot() {
         if (!active) return;
         setApplications(data.applications);
         setResume(data.resume);
+        setJd(data.draftJD ?? "");
         setReady(true);
       })
       .catch(() => {
@@ -108,14 +122,8 @@ function CareerPilot() {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    writes.current = writes.current
-      .then(() => writeData({ applications, resume }))
-      .catch(() =>
-        setNotice(
-          "Could not save to this device. Your changes remain in this session.",
-        ),
-      );
-  }, [applications, resume, ready]);
+    enqueueSave({ applications, resume, draftJD: jd });
+  }, [applications, resume, jd, ready, saveRetry, enqueueSave]);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [tab]);
@@ -124,6 +132,8 @@ function CareerPilot() {
     setNotice("");
   };
   const selectResume = async () => {
+    if (operation.current) return;
+    operation.current = true;
     setPicking(true);
     setResumeError("");
     try {
@@ -133,7 +143,9 @@ function CareerPilot() {
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           "text/plain",
         ],
-        copyToCacheDirectory: true,
+        // Android's picker cache can be outside the Expo Go project's scope.
+        // importResume copies the granted content URI into our scoped cache.
+        copyToCacheDirectory: Platform.OS !== "android",
         base64: false,
       });
       if (!result.canceled) {
@@ -157,10 +169,12 @@ function CareerPilot() {
         "The file picker could not open. Try again or use the sample resume.",
       );
     } finally {
+      operation.current = false;
       setPicking(false);
     }
   };
   const sample = () => {
+    if (operation.current) return;
     setResume(demoResume());
     setResumeError("");
     setMatched(false);
@@ -169,15 +183,21 @@ function CareerPilot() {
       "Demo Resume selected. Analyze its actual fictional content using the same rules as an upload.",
     );
   };
-  const analyze = () => {
-    if (!resume?.text) return;
+  const analyze = async () => {
+    if (!resume?.text || operation.current) return;
+    operation.current = true;
+    setAnalyzing(true);
     try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
       setResume({ ...resume, analysis: analyzeResume(resume.text) });
       setResumeError("");
     } catch (error) {
       setResumeError(
         error instanceof Error ? error.message : "Analysis failed.",
       );
+    } finally {
+      operation.current = false;
+      setAnalyzing(false);
     }
   };
   const save = (app: Application) => {
@@ -198,10 +218,11 @@ function CareerPilot() {
     setNotice(
       app.id
         ? "Application updated."
-        : "Application saved. Your next move starts here.",
+        : "Application added. Check the local save status before closing the app.",
     );
   };
-  const match = () => {
+  const match = async () => {
+    if (operation.current) return;
     if (!resume) {
       setMatchError("Select a resume in the Resume tab first.");
       return;
@@ -216,7 +237,10 @@ function CareerPilot() {
       setMatchError("Add a job description with at least 40 characters.");
       return;
     }
+    operation.current = true;
+    setMatching(true);
     try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
       const result = matchResumeToJob(resume.text, jd);
       setMatchResult(result);
       setMatched(true);
@@ -227,6 +251,9 @@ function CareerPilot() {
       );
       setMatchResult(null);
       setMatched(false);
+    } finally {
+      operation.current = false;
+      setMatching(false);
     }
   };
   const renderScreen = (screen: Tab) => (
@@ -244,12 +271,14 @@ function CareerPilot() {
         <ResumeScreen
           wide={wide}
           resume={resume}
-          picking={picking}
+          picking={picking || analyzing || matching}
+          analyzing={analyzing}
           error={resumeError}
           analyze={analyze}
           select={() => void selectResume()}
           sample={sample}
           remove={() => {
+            if (operation.current) return;
             setResume(null);
             setResumeError("");
             setMatched(false);
@@ -263,7 +292,10 @@ function CareerPilot() {
           wide={wide}
           resume={resume}
           jd={jd}
+          busy={picking || analyzing || matching}
+          matching={matching}
           setJd={(value) => {
+            if (operation.current) return;
             setJd(value);
             setMatched(false);
             setMatchResult(null);
@@ -275,6 +307,7 @@ function CareerPilot() {
           match={match}
           select={() => go("Resume")}
           save={() => {
+            if (operation.current || !matchResult || !matched) return;
             const score = matchResult ? matchResult.score : null;
             const headline = matchResult ? ` (${matchResult.headline})` : "";
             const matchedList =
@@ -367,69 +400,100 @@ function CareerPilot() {
           </View>
         </View>
       </View>
-      <ScrollView
-        ref={scroll}
-        style={{ flex: 1, backgroundColor: c.bg }}
-        contentContainerStyle={[st.content, !wide && { paddingHorizontal: 20 }]}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {notice !== "" && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss notification"
-            onPress={() => setNotice("")}
-            style={st.notice}
+        <ScrollView
+          ref={scroll}
+          style={{ flex: 1, backgroundColor: c.bg }}
+          contentContainerStyle={[
+            st.content,
+            !wide && { paddingHorizontal: 20 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View
+            style={{ gap: 8, marginBottom: 12 }}
+            accessibilityLiveRegion="polite"
           >
-            <Icon name="info" color={c.primary} size={17} />
-            <Text style={[st.body, { flex: 1, fontSize: 12 }]}>{notice}</Text>
-            <Icon name="x" size={16} />
-          </Pressable>
-        )}
-        <ScreenContext.Provider value={renderScreen}>
-          <Slot />
-        </ScreenContext.Provider>
-        <View style={st.footer}>
-          <View style={st.footerLine} />
-          <Icon name="compass" size={15} color="#8193AD" />
-          <Text style={st.footerText}>A little better. A little closer.</Text>
-          <View style={st.footerLine} />
-        </View>
-      </ScrollView>
-      <SafeAreaView edges={["bottom"]} style={st.navContainer}>
-        <View style={st.nav}>
-          {tabs.map((item) => (
+            <Text style={saveStatus === "error" ? st.error : st.footnote}>
+              {saveStatus === "saving"
+                ? "Saving on this device…"
+                : saveStatus === "error"
+                  ? "Changes are not saved. Keep the app open and retry saving."
+                  : "Saved on this device"}
+            </Text>
+            {saveStatus === "error" && (
+              <Button
+                title="Retry saving"
+                secondary
+                onPress={() => setSaveRetry((n) => n + 1)}
+              />
+            )}
+          </View>
+          {notice !== "" && (
             <Pressable
-              key={item.name}
-              accessibilityRole="tab"
-              accessibilityLabel={item.name}
-              accessibilityState={{ selected: item.name === tab }}
-              onPress={() => go(item.name)}
-              style={st.navItem}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss notification"
+              onPress={() => setNotice("")}
+              style={st.notice}
             >
-              <View
-                style={[
-                  st.navIcon,
-                  item.name === tab && { backgroundColor: "#E6EFFF" },
-                ]}
-              >
-                <Icon
-                  name={item.icon}
-                  size={21}
-                  color={item.name === tab ? c.primary : "#71829B"}
-                />
-              </View>
-              <Text
-                style={[
-                  st.navLabel,
-                  item.name === tab && { color: c.primary, fontWeight: "700" },
-                ]}
-              >
-                {item.name}
-              </Text>
+              <Icon name="info" color={c.primary} size={17} />
+              <Text style={[st.body, { flex: 1, fontSize: 12 }]}>{notice}</Text>
+              <Icon name="x" size={16} />
             </Pressable>
-          ))}
-        </View>
-      </SafeAreaView>
+          )}
+          <ScreenContext.Provider value={renderScreen}>
+            <Slot />
+          </ScreenContext.Provider>
+          <View style={st.footer}>
+            <View style={st.footerLine} />
+            <Icon name="compass" size={15} color="#8193AD" />
+            <Text style={st.footerText}>A little better. A little closer.</Text>
+            <View style={st.footerLine} />
+          </View>
+        </ScrollView>
+        <SafeAreaView edges={["bottom"]} style={st.navContainer}>
+          <View style={st.nav}>
+            {tabs.map((item) => (
+              <Pressable
+                key={item.name}
+                accessibilityRole="tab"
+                accessibilityLabel={item.name}
+                accessibilityState={{ selected: item.name === tab }}
+                onPress={() => go(item.name)}
+                style={st.navItem}
+              >
+                <View
+                  style={[
+                    st.navIcon,
+                    item.name === tab && { backgroundColor: "#E6EFFF" },
+                  ]}
+                >
+                  <Icon
+                    name={item.icon}
+                    size={21}
+                    color={item.name === tab ? c.primary : "#71829B"}
+                  />
+                </View>
+                <Text
+                  style={[
+                    st.navLabel,
+                    item.name === tab && {
+                      color: c.primary,
+                      fontWeight: "700",
+                    },
+                  ]}
+                >
+                  {item.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
       {editor && (
         <ApplicationEditor
           application={editor}

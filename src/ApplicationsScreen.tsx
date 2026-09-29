@@ -62,6 +62,12 @@ export function ApplicationsScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Clear search"
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
             onPress={() => setSearch("")}
           >
             <Icon name="x" size={18} />
@@ -69,6 +75,7 @@ export function ApplicationsScreen({
         )}
       </View>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={st.filters}

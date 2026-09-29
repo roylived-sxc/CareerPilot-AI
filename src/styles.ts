@@ -315,6 +315,7 @@ export const st = StyleSheet.create({
     backgroundColor: "#EDF4FF",
   },
   rowBetween: {
+    flexWrap: "wrap",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -467,7 +468,15 @@ export const st = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: c.line,
   },
-  closeButton: { padding: 10, backgroundColor: c.bg, borderRadius: 20 },
+  closeButton: {
+    padding: 10,
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.bg,
+    borderRadius: 20,
+  },
   statusOptions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   statusOption: {
     minHeight: 44,
