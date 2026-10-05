@@ -1,5 +1,11 @@
 import { createContext, useContext, ReactNode } from "react";
-export type Tab = "Home" | "Resume" | "Match" | "Applications";
+export type Tab =
+  | "Home"
+  | "Resume"
+  | "Match"
+  | "Applications"
+  | "Interview"
+  | "Advisor";
 export const ScreenContext = createContext<((screen: Tab) => ReactNode) | null>(
   null,
 );

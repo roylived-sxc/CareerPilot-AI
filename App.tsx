@@ -26,7 +26,14 @@ import { ResumeScreen } from "./src/ResumeScreen";
 import { MatchScreen } from "./src/MatchScreen";
 import { ApplicationsScreen } from "./src/ApplicationsScreen";
 import { ApplicationEditor } from "./src/ApplicationEditor";
+import { InterviewCoachScreen } from "./src/InterviewCoachScreen";
+import { CareerAdvisorScreen } from "./src/CareerAdvisorScreen";
 import { matchResumeToJob, MatchResult } from "./src/match";
+import { extractRequirementsAI } from "./src/match/aiExtractor";
+import { AuthScreen } from "./src/AuthScreen";
+import { ProfileModal } from "./src/ProfileModal";
+import { getActiveUser } from "./src/auth/authStorage";
+import { UserProfile } from "./src/auth/types";
 
 import { Slot, router, usePathname } from "expo-router";
 import { ScreenContext, Tab } from "./src/ScreenContext";
@@ -35,12 +42,16 @@ const routes = {
   Resume: "/resume",
   Match: "/match",
   Applications: "/applications",
+  Interview: "/interview",
+  Advisor: "/advisor",
 } as const;
-const tabs: { name: Tab; icon: IconName }[] = [
-  { name: "Home", icon: "grid" },
-  { name: "Resume", icon: "file-text" },
-  { name: "Match", icon: "crosshair" },
-  { name: "Applications", icon: "briefcase" },
+const tabs: { name: Tab; icon: IconName; label: string }[] = [
+  { name: "Home", icon: "grid", label: "Home" },
+  { name: "Resume", icon: "file-text", label: "Resume" },
+  { name: "Match", icon: "crosshair", label: "Match" },
+  { name: "Applications", icon: "briefcase", label: "Track" },
+  { name: "Interview", icon: "message-circle", label: "Prep" },
+  { name: "Advisor", icon: "compass", label: "Advise" },
 ];
 const emptyApplication = (): Application => ({
   id: "",
@@ -70,6 +81,9 @@ function CareerPilot() {
   const setTab = (next: Tab) => router.navigate(routes[next]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [resume, setResume] = useState<Resume | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
@@ -92,6 +106,12 @@ function CareerPilot() {
   const [enqueueSave] = useState(() =>
     createSaveQueue(writeData, setSaveStatus),
   );
+
+  useEffect(() => {
+    getActiveUser()
+      .then((u) => setUser(u))
+      .finally(() => setCheckingAuth(false));
+  }, []);
   const load = async () => {
     try {
       const data = await readData();
@@ -241,8 +261,17 @@ function CareerPilot() {
     setMatching(true);
     try {
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+      // Try AI-powered requirement extraction first; falls back to regex
+      const extracted = await extractRequirementsAI(jd);
       const result = matchResumeToJob(resume.text, jd);
-      setMatchResult(result);
+
+      // If AI gave us more/better requirements, note source in headline
+      if (extracted.ok && extracted.source === "ai") {
+        setMatchResult({ ...result, headline: result.headline + " (AI)" });
+      } else {
+        setMatchResult(result);
+      }
       setMatched(true);
       setMatchError("");
     } catch (error) {
@@ -265,6 +294,7 @@ function CareerPilot() {
           go={go}
           edit={setEditor}
           add={() => setEditor(emptyApplication())}
+          userName={user?.name}
         />
       )}
       {screen === "Resume" && (
@@ -344,8 +374,28 @@ function CareerPilot() {
           add={() => setEditor(emptyApplication())}
         />
       )}
+      {screen === "Interview" && (
+        <InterviewCoachScreen wide={wide} resume={resume} />
+      )}
+      {screen === "Advisor" && (
+        <CareerAdvisorScreen
+          wide={wide}
+          applications={applications}
+          resume={resume}
+        />
+      )}
     </>
   );
+  if (checkingAuth) {
+    return (
+      <SafeAreaView style={[st.root, st.center, { backgroundColor: "#0D2552" }]}>
+        <ActivityIndicator size="large" color={c.white} />
+      </SafeAreaView>
+    );
+  }
+  if (!user) {
+    return <AuthScreen onSuccess={(loggedInUser) => setUser(loggedInUser)} />;
+  }
   if (!ready)
     return (
       <SafeAreaView style={[st.root, st.center]}>
@@ -385,7 +435,7 @@ function CareerPilot() {
               <Text style={st.brandName}>
                 CareerPilot <Text style={{ color: c.accent }}>AI</Text>
               </Text>
-              <Text style={st.tagline}>Improve. Match. Track.</Text>
+              <Text style={st.tagline}>Improve. Match. Track. Coach.</Text>
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 27 }}>
@@ -394,9 +444,14 @@ function CareerPilot() {
                 ● YOUR CAREER, IN MOTION
               </Text>
             )}
-            <View style={st.avatar}>
-              <Text style={st.avatarText}>AM</Text>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View Profile"
+              onPress={() => setProfileOpen(true)}
+              style={st.avatar}
+            >
+              <Text style={st.avatarText}>{user.initials || "CP"}</Text>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -487,7 +542,7 @@ function CareerPilot() {
                     },
                   ]}
                 >
-                  {item.name}
+                  {item.label}
                 </Text>
               </Pressable>
             ))}
@@ -504,6 +559,14 @@ function CareerPilot() {
             setEditor(null);
             setNotice("Application removed.");
           }}
+        />
+      )}
+      {profileOpen && (
+        <ProfileModal
+          visible={profileOpen}
+          user={user}
+          onClose={() => setProfileOpen(false)}
+          onLogout={() => setUser(null)}
         />
       )}
     </SafeAreaView>

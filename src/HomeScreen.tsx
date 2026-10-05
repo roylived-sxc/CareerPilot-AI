@@ -1,36 +1,45 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Application, statistics } from "./model";
 import { Button, Card, Icon, Section } from "./components";
 import { JobRow, PageHeading } from "./shared";
 import { st } from "./styles";
 import { colors as c } from "./theme";
+import { AISettingsModal } from "./AISettings";
 export function HomeScreen({
   wide,
   applications,
   go,
   edit,
   add,
+  userName,
 }: {
   wide: boolean;
   applications: Application[];
   go: (tab: "Resume" | "Match" | "Applications") => void;
   edit: (app: Application) => void;
   add: () => void;
+  userName?: string;
 }) {
+  const [showAISettings, setShowAISettings] = useState(false);
   const stats = statistics(applications);
   const hour = new Date().getHours();
+  const firstName = userName ? `, ${userName.split(" ")[0]}` : "";
   const greeting =
-    hour < 12
-      ? "Good morning!"
+    (hour < 12
+      ? "Good morning"
       : hour < 17
-        ? "Good afternoon!"
-        : "Good evening!";
+        ? "Good afternoon"
+        : "Good evening") + (firstName ? `${firstName}!` : "!");
   const recent = [...applications]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3);
   return (
     <>
+      <AISettingsModal
+        visible={showAISettings}
+        onClose={() => setShowAISettings(false)}
+      />
       {wide && (
         <View style={st.pageHeading}>
           <PageHeading
@@ -207,41 +216,49 @@ export function HomeScreen({
                   icon: "file-text",
                   title: "Improve Resume",
                   body: "Make every word work for you",
-                  target: "Resume",
+                  target: "Resume" as const,
                 },
                 {
                   icon: "crosshair",
                   title: "Match Job",
                   body: "Match with a job description",
-                  target: "Match",
+                  target: "Match" as const,
                 },
                 {
                   icon: "plus",
                   title: "Add Application",
                   body: "Keep your job search organized",
-                  target: "Applications",
+                  target: "Applications" as const,
                 },
                 {
                   icon: "bar-chart-2",
                   title: "View Progress",
                   body: "See your application pipeline",
-                  target: "Applications",
+                  target: "Applications" as const,
                 },
-              ] as const
-            ).map((a, i) => (
+                {
+                  icon: "zap",
+                  title: "AI Settings",
+                  body: "Configure your Gemini API key",
+                  target: "ai-settings" as const,
+                },
+              ]
+            ).map((a, i, arr) => (
               <Pressable
                 key={a.title}
                 accessibilityRole="button"
-                onPress={() =>
-                  a.title === "Add Application" ? add() : go(a.target)
-                }
+                onPress={() => {
+                  if (a.title === "Add Application") add();
+                  else if (a.target === "ai-settings") setShowAISettings(true);
+                  else go(a.target as "Resume" | "Match" | "Applications");
+                }}
                 style={[
                   st.quickAction,
-                  i < 3 && { borderBottomWidth: 1, borderBottomColor: c.line },
+                  i < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.line },
                 ]}
               >
                 <View style={st.quickIcon}>
-                  <Icon name={a.icon} size={19} color={c.primary} />
+                  <Icon name={a.icon as any} size={19} color={a.target === "ai-settings" ? "#7C3AED" : c.primary} />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={st.quickTitle}>{a.title}</Text>

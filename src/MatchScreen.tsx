@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Resume, sampleJD } from "./model";
 import { Button, Card, DemoNote, Icon } from "./components";
@@ -6,6 +6,7 @@ import { PageHeading, ResultList } from "./shared";
 import { st } from "./styles";
 import { colors as c } from "./theme";
 import { MatchResult } from "./match";
+import { CoverLetterModal } from "./CoverLetterModal";
 
 export function MatchScreen({
   wide,
@@ -34,8 +35,19 @@ export function MatchScreen({
   select: () => void;
   save: () => void;
 }) {
+  const [showCoverLetter, setShowCoverLetter] = useState(false);
   return (
     <>
+      {resume && (
+        <CoverLetterModal
+          visible={showCoverLetter}
+          onClose={() => setShowCoverLetter(false)}
+          resume={resume}
+          jd={jd}
+          company={matchResult ? "" : ""}
+          role={matchResult ? "" : ""}
+        />
+      )}
       <PageHeading
         eyebrow="02 / MATCH"
         title="Job Description"
@@ -172,6 +184,13 @@ export function MatchScreen({
                   disabled={busy}
                   icon="plus"
                   onPress={save}
+                />
+                <Button
+                  title="Generate Cover Letter"
+                  secondary
+                  icon="edit-3"
+                  disabled={busy || !resume?.text}
+                  onPress={() => setShowCoverLetter(true)}
                 />
               </Card>
             </>

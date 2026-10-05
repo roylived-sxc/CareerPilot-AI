@@ -145,6 +145,36 @@ export function DemoNote({
     </View>
   );
 }
+export function DemoBanner() {
+  return (
+    <View
+      style={{
+        backgroundColor: "#FFF3CD",
+        borderWidth: 1,
+        borderColor: "#F0C040",
+        borderRadius: 12,
+        padding: 14,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <Feather name="eye" size={16} color="#92650A" />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          style={{ fontSize: 12, fontWeight: "700", color: "#92650A" }}
+        >
+          DEMO MODE — Sample Output
+        </Text>
+        <Text style={{ fontSize: 11, color: "#92650A", lineHeight: 16 }}>
+          No API key configured. This is pre-written example content showing
+          what the AI feature looks like. Add a Gemini key in AI Settings to
+          generate real results.
+        </Text>
+      </View>
+    </View>
+  );
+}
 export const s = StyleSheet.create({
   card: {
     shadowColor: "#153365",

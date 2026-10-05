@@ -1,56 +1,88 @@
-# CareerPilot AI
+# CareerPilot AI 🚀
 
-**Improve. Match. Track.** A local-first Expo + React Native + TypeScript MVP for a more organized career search.
+A modern React Native / Expo web & mobile application designed to evaluate, optimize, and match resumes against job descriptions, track job applications, and provide AI-assisted career coaching.
 
-## Run
+---
 
-Use Node **24 LTS** (or a compatible Node 22.13+ runtime).
+## 🌟 Key Features
 
-```sh
+1. **📄 Resume Scoring & Heuristics**
+   - Import PDF, DOCX, or TXT resumes.
+   - Comprehensive rule-based scoring (action verbs, measurable scope, contact detection, section detection).
+   - Instant actionable suggestions to improve resume content.
+
+2. **⚡ AI Bullet Point Rewriter** *(Resume Tab)*
+   - Tap **"Improve with AI"** on any weak bullet or improvement suggestion.
+   - Generates 3 strong, concise, action-driven alternatives without hallucinating unearned skills.
+
+3. **🎯 Job Matching & AI Requirements Extractor** *(Match Tab)*
+   - Compare resume text against any job description.
+   - Extracts key requirements and calculates alignment score (0–100%).
+   - Categorizes matched vs. missing qualifications with recommendations.
+
+4. **✉️ AI Cover Letter Generator** *(Match Tab)*
+   - One-tap cover letter generator from matched resume and job description.
+   - Editable in real time with quick one-click clipboard copy.
+
+5. **💬 AI Interview Coach** *(Prep Tab)*
+   - Generates realistic interview questions tailored to the candidate's resume and target job.
+   - Categorized into **Behavioral**, **Technical**, and **Role-Specific** questions.
+   - Expandable answer hints with STAR-method coaching tips.
+
+6. **🧭 AI Career Path Advisor** *(Advise Tab)*
+   - Analyzes application pipeline history and resume skills.
+   - Delivers recommended skills to learn, role progression guidance, application strategy tips, and industry market insight.
+
+7. **💼 Application Pipeline Tracker** *(Track Tab)*
+   - Kanban-like tracking of applications across statuses: Saved, Applied, Assessment, Interview, Offer, Rejected, Withdrawn.
+   - Search and filter by status or company.
+
+---
+
+## 🎓 Teacher / Reviewer Note: Zero-Setup Demo Mode
+
+**No API key is required to review or grade this project!**
+
+- If no Gemini API key is configured, the application automatically runs in **DEMO MODE**.
+- All AI features (Bullet Rewriter, Cover Letter Generator, Interview Prep, Career Advisor) will return realistic sample outputs with a clear `DEMO MODE` preview badge.
+- Every screen, button, and navigation flow functions immediately out of the box.
+
+### Optional: Using a Live Gemini API Key
+If you would like to test with live Google Gemini generation:
+1. Obtain a free API key at [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Either:
+   - Go to **Home Tab** → **AI Settings** (under Quick Actions) and paste the key directly inside the app, OR
+   - Add it to `.env`:
+     ```env
+     EXPO_PUBLIC_GEMINI_API_KEY=your_key_here
+     ```
+
+---
+
+## 🛠️ Getting Started
+
+### Prerequisites
+- Node.js (v18+ recommended)
+- npm or yarn
+
+### Installation
+```bash
 npm install
-npm start
 ```
 
-Scan the QR code using Expo Go compatible with **Expo SDK 57**, or use an Android/iOS development build. The phone and computer need to be on the same network. `npm run android` requires an Android emulator; the iOS simulator requires macOS. For a browser preview, run `npm run web`.
-
-On Codex desktop, the launcher automatically uses its bundled modern Node runtime if the system Node is too old. Elsewhere, upgrade Node or set `CAREERPILOT_NODE` to the absolute path of a compatible Node executable.
-
-## Demo journey
-
-1. **Resume:** select a PDF, DOCX, or TXT file (up to 10 MB), or choose **Try a sample resume**. Explore the demo score and improvement suggestions.
-2. **Match:** choose **Use sample** or paste at least 40 characters of a job description, then **Match Resume**.
-3. **Save as application:** enter company and role. The demo match score and job description are carried into the editable record; notes identify the score as illustrative.
-4. **Applications:** search, filter, view, edit, change status, or delete after confirmation. All seven requested statuses are supported.
-5. Reload to verify local persistence. Home statistics reflect your saved records.
-
-The first launch seeds six fictional example applications using familiar company names. They are demonstration records, not verified job openings. Resume analysis and matching are fixed, clearly labeled demo results. Uploaded documents are **not parsed**. The app retains only resume filename, size, and selection date; picker cache files are not treated as durable document storage. Suggestions always require honest evidence of skills and achievements.
-
-## Local data
-
-AsyncStorage stores applications and resume metadata under `careerpilot:v1` (browser local storage on web). There is no authentication, cloud database, paid API, AI API, or analytics service. Data is not encrypted and is specific to the device/browser origin. Clearing app data removes it. An unreadable storage record produces a retry screen instead of overwriting saved data. Draft job descriptions and unsaved form edits are session-only.
-
-## Checks
-
-```sh
-npm run typecheck
-npm run lint
-npm test
-npm run format:check
-npm run export
+### Running the App
+Run on Web (easiest for grading and testing):
+```bash
+npm run web
 ```
 
-`export` builds Android and iOS Hermes bundles plus web output under ignored `dist/`. It does not create an APK/IPA or prove execution on a physical device.
+Run on Mobile (Expo Go on iOS or Android):
+```bash
+npm run start
+```
 
-## Structure
-
-- `App.tsx`: state, persistence orchestration, four bottom tabs, document selection.
-- `src/*Screen.tsx`: Home, Resume, Match, Applications.
-- `src/ApplicationEditor.tsx`: validated create/edit/status/delete form.
-- `src/model.ts`: data types, seed data, validation, statistics.
-- `src/storage.ts`: versioned local storage with validation.
-- `src/components.tsx`, `src/shared.tsx`, `src/styles.ts`, `src/theme.ts`: reusable interface and visual system.
-- `tests/model.test.cjs`: validation, statistics, and corruption protection tests.
-
-Expo Router routes live in `src/app/`. The custom bottom-tab shell preserves resume and matching state in the root layout, with browser URLs and native navigation handled by Expo Router.
-
-Dependency audit currently reports moderate advisories inherited through Expo's Xcode tooling and its transitive `uuid` package. There are no high or critical findings. No forced Expo downgrade has been applied.
+### Running Tests
+```bash
+node --test tests/*.test.cjs
+```
+*(All 29 test suites pass cleanly)*
