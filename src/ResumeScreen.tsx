@@ -101,7 +101,7 @@ function AIRewritePanel({ suggestion }: { suggestion: Suggestion }) {
             </Pressable>
           )}
           <Text style={st.footnote}>
-            AI suggestions are a starting point. Only use what's true about your experience.
+            AI suggestions are a starting point. Only use what&apos;s true about your experience.
           </Text>
         </View>
       )}
@@ -133,6 +133,16 @@ export function ResumeScreen({
 }) {
   const [preview, setPreview] = useState(false);
   const analysis = resume?.analysis;
+  const hasExtractedText = !!resume?.text?.trim();
+  const uploadTitle = picking
+    ? "Importing your resume…"
+    : hasExtractedText
+      ? resume?.source === "demo"
+        ? "Demo Resume is ready"
+        : "Resume uploaded successfully"
+      : resume
+        ? "File selected — text needs attention"
+        : "No resume uploaded yet";
   return (
     <>
       <PageHeading
@@ -145,23 +155,33 @@ export function ResumeScreen({
           <Card>
             <View style={st.upload}>
               <View style={st.uploadIcon}>
-                <Icon name="upload-cloud" size={32} color={c.primary} />
+                <Icon
+                  name={
+                    hasExtractedText
+                      ? "check-circle"
+                      : resume
+                        ? "file-text"
+                        : "upload-cloud"
+                  }
+                  size={32}
+                  color={hasExtractedText ? c.success : c.primary}
+                />
               </View>
-              <Text style={st.sectionTitle}>
-                {resume?.text
-                  ? "Your resume is ready"
-                  : "Start with your resume"}
-              </Text>
+              <Text style={st.sectionTitle}>{uploadTitle}</Text>
               <Text style={[st.body, { textAlign: "center" }]}>
-                Select your resume for a private, on-device review.
+                {hasExtractedText
+                  ? "Readable text was found in this file. Review it and run your analysis below."
+                  : resume
+                    ? "This file is saved, but readable resume text is not available. Choose another file to continue."
+                    : "Choose a PDF, DOCX or TXT file to begin your private, on-device review."}
               </Text>
               <Button
                 title={
                   picking
                     ? "Reading resume…"
-                    : resume
-                      ? "Replace resume"
-                      : "Select resume"
+                      : resume
+                        ? "Choose a different file"
+                        : "Choose resume file"
                 }
                 icon="upload"
                 onPress={select}
@@ -183,10 +203,40 @@ export function ResumeScreen({
               </Text>
             )}
             {resume && (
-              <View style={st.resumeFile}>
-                <Icon name="file-text" color={c.primary} />
+              <View
+                accessibilityLiveRegion="polite"
+                style={[
+                  st.resumeFile,
+                  {
+                    borderWidth: 1,
+                    borderColor: hasExtractedText ? "#B7E3CE" : "#F2D9A6",
+                    backgroundColor: hasExtractedText ? "#EFFAF4" : "#FFF9ED",
+                  },
+                ]}
+              >
+                <Icon
+                  name={hasExtractedText ? "check-circle" : "alert-circle"}
+                  color={hasExtractedText ? c.success : c.orange}
+                />
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={st.quickTitle}>{resume.name}</Text>
+                  <Text
+                    style={st.quickTitle}
+                    numberOfLines={2}
+                    ellipsizeMode="middle"
+                  >
+                    {resume.name}
+                  </Text>
+                  <Text
+                    style={{
+                      color: hasExtractedText ? c.success : c.orange,
+                      fontSize: 12,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {hasExtractedText
+                      ? "Uploaded · text extracted"
+                      : "Selected · text unavailable"}
+                  </Text>
                   <Text style={st.footnote}>
                     {resume.size.toLocaleString()} bytes ·{" "}
                     {resume.format?.toUpperCase() || "Legacy selection"} ·{" "}
@@ -215,10 +265,11 @@ export function ResumeScreen({
               onPress={sample}
               disabled={picking}
             />
-            {resume && !resume.text && (
-              <Text style={st.body}>
-                This older selection contains filename information only. Select
-                the file again to extract its content.
+            {resume && !hasExtractedText && (
+              <Text style={[st.body, { color: c.orange }]}>
+                {resume.text === undefined
+                  ? "This saved selection only has filename information. Select the file again to extract its content."
+                  : "No readable text was found. Try a text-based PDF, DOCX or UTF-8 TXT file. Scanned image-only PDFs need OCR before they can be analyzed."}
               </Text>
             )}
             <Button
@@ -338,8 +389,11 @@ export function ResumeScreen({
               </>
             ) : (
               <Text style={st.body}>
-                Select a resume, then tap Analyze Resume. Your score will come
-                from its extracted content.
+                {!resume
+                  ? "No resume uploaded yet. Choose a file to see its upload status and begin your review."
+                  : hasExtractedText
+                    ? "Your resume is uploaded and its text is ready. Tap Analyze Resume to generate your score and suggestions."
+                    : "A file is selected, but no readable resume text is available to score yet. Choose another file or reselect a text-based version."}
               </Text>
             )}
             <Text style={st.footnote}>
