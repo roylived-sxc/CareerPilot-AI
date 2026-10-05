@@ -32,8 +32,10 @@ import { matchResumeToJob, MatchResult } from "./src/match";
 import { extractRequirementsAI } from "./src/match/aiExtractor";
 import { AuthScreen } from "./src/AuthScreen";
 import { ProfileModal } from "./src/ProfileModal";
+import { AISettingsModal } from "./src/AISettings";
 import { getActiveUser } from "./src/auth/authStorage";
 import { UserProfile } from "./src/auth/types";
+import { subscribeMissingApiKeyPrompt } from "./src/ai/gemini";
 
 import { Slot, router, usePathname } from "expo-router";
 import { ScreenContext, Tab } from "./src/ScreenContext";
@@ -84,6 +86,7 @@ function CareerPilot() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [apiKeyPromptOpen, setApiKeyPromptOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
@@ -112,6 +115,10 @@ function CareerPilot() {
       .then((u) => setUser(u))
       .finally(() => setCheckingAuth(false));
   }, []);
+  useEffect(
+    () => subscribeMissingApiKeyPrompt(() => setApiKeyPromptOpen(true)),
+    [],
+  );
   const load = async () => {
     try {
       const data = await readData();
@@ -569,6 +576,10 @@ function CareerPilot() {
           onLogout={() => setUser(null)}
         />
       )}
+      <AISettingsModal
+        visible={apiKeyPromptOpen}
+        onClose={() => setApiKeyPromptOpen(false)}
+      />
     </SafeAreaView>
   );
 }

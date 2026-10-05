@@ -47,23 +47,35 @@ export function AISettingsModal({
   const [key, setKey] = useState("");
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (visible) {
-      setLoading(true);
-      getStoredApiKey()
-        .then((k) => setKey(k))
-        .finally(() => setLoading(false));
-    }
+    if (!visible) return;
+    let active = true;
+    getStoredApiKey()
+      .then((storedKey) => {
+        if (active) setKey(storedKey);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [visible]);
 
   const handleSave = async () => {
-    await saveApiKey(key);
-    setSaved(true);
-    setTimeout(() => {
-      setSaved(false);
-      onClose();
-    }, 900);
+    setError("");
+    try {
+      await saveApiKey(key);
+      setSaved(true);
+      setTimeout(() => {
+        setSaved(false);
+        onClose();
+      }, 900);
+    } catch {
+      setError("The API key could not be saved. Check device storage and try again.");
+    }
   };
 
   return (
@@ -128,6 +140,11 @@ export function AISettingsModal({
                   ]}
                 />
               </View>
+            )}
+            {!!error && (
+              <Text accessibilityRole="alert" style={st.error}>
+                {error}
+              </Text>
             )}
 
             <Button

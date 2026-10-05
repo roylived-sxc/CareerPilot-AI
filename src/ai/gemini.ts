@@ -20,6 +20,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 // ─── Config ──────────────────────────────────────────────────────────────────
 
 const AI_KEY_STORAGE = "careerpilot:gemini_key";
+const missingKeyListeners = new Set<() => void>();
+
+export function subscribeMissingApiKeyPrompt(listener: () => void): () => void {
+  missingKeyListeners.add(listener);
+  return () => missingKeyListeners.delete(listener);
+}
+
+function promptForMissingApiKey(): void {
+  missingKeyListeners.forEach((listener) => listener());
+}
 
 /**
  * Interactions API is Google's unified interface for Gemini models and agents.
@@ -147,6 +157,7 @@ export async function callGemini(
   const apiKey = await resolveApiKey();
 
   if (!apiKey) {
+    promptForMissingApiKey();
     return {
       ok: false,
       error:
@@ -276,6 +287,7 @@ export async function isAIConfigured(): Promise<boolean> {
  */
 export async function isDemoMode(): Promise<boolean> {
   const key = await resolveApiKey();
+  if (!key) promptForMissingApiKey();
   return !key;
 }
 
