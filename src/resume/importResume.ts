@@ -53,7 +53,7 @@ export async function importResume(
       ? extractTextFile(bytes)
       : format === "docx"
         ? extractDocx(bytes)
-        : await extractPdf(bytes);
+        : await extractPdf({ uri: asset.uri, bytes });
   return {
     name: asset.name,
     size: bytes.length,

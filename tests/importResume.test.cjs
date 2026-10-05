@@ -26,6 +26,7 @@ function harness({
   readFails = false,
   reportedSize = bytes.length,
   cleanupFails = false,
+  pdfExtractor = async () => content,
 } = {}) {
   const calls = [];
   class File {
@@ -80,6 +81,7 @@ function harness({
               if (copyFails) throw Error("Provider unavailable");
             },
           };
+        if (name === "./pdf") return { extractPdf: pdfExtractor };
         return require(path.resolve("src/resume", name));
       },
     },
@@ -128,6 +130,23 @@ test("Android DOCX reaches existing ZIP extraction using copied bytes", async ()
   assert.match(r.text, /ALEX MORGAN/);
   assert.equal(r.format, "docx");
   assert.equal(analyzeResume(r.text).score, 65);
+});
+test("Android PDF passes the selected device URI and actual bytes to the native extractor", async () => {
+  let source;
+  const pdfBytes = strToU8("%PDF-1.7 test bytes");
+  const h = harness({
+    bytes: pdfBytes,
+    pdfExtractor: async (value) => {
+      source = value;
+      return content;
+    },
+  });
+  const result = await h.importResume(asset("actual.pdf"));
+  assert.equal(result.format, "pdf");
+  assert.equal(result.text, content.replace(/\r\n/g, "\n"));
+  assert.equal(source.uri, asset().uri);
+  assert.deepEqual(Array.from(source.bytes), Array.from(pdfBytes));
+  assert.equal(analyzeResume(result.text).score, 65);
 });
 test("read/copy failures reject without demo substitution, and clean partial copies", async () => {
   for (const options of [{ copyFails: true }, { readFails: true }]) {

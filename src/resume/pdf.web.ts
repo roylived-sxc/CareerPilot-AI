@@ -1,8 +1,9 @@
 import { readableText } from "./extract";
-export async function extractPdf(bytes: Uint8Array): Promise<string> {
+import type { PdfSource } from "./pdf";
+export async function extractPdf(source: PdfSource): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-  const task = pdfjs.getDocument({ data: bytes, useSystemFonts: false });
+  const task = pdfjs.getDocument({ data: source.bytes, useSystemFonts: false });
   try {
     const doc = await task.promise;
     if (doc.numPages > 40) throw new Error("PDF exceeds the 40-page limit.");

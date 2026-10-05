@@ -11,7 +11,6 @@ const { analyzeResume, detectSections } = require("../src/resume/analysis.ts");
 const { extractTextFile, extractDocx, readableText, MAX_BYTES } = require("../src/resume/extract.ts");
 const { demoText, demoResume } = require("../src/resume/demo.ts");
 const { restoreResume } = require("../src/resume/restore.ts");
-const { extractPdf } = require("../src/resume/pdf.ts");
 const demo = analyzeResume(demoText);
 test("demo is the actual fixture and score is reproducible from its deficits", () => {
   assert.equal(demoText.replace(/\r\n/g, "\n"), fs.readFileSync("assets/demo-resume.txt", "utf8").replace(/\r\n/g, "\n"));
@@ -64,6 +63,26 @@ test("storage upgrades keep metadata and recompute persisted scores from actual 
   assert.equal(restoreResume({...saved,text:"bad"}).text,undefined);
   assert.equal(restoreResume(null),null);
 });
-test("native PDF adapter gives actionable error instead of fabricated text", async () => {
-  await assert.rejects(extractPdf(strToU8("%PDF")), /web app only/);
+test("native PDF adapter reports when its native module is unavailable", async () => {
+  const nativePath = require.resolve("expo-pdf-text-extract");
+  const pdfPath = require.resolve("../src/resume/pdf.ts");
+  const previousNative = require.cache[nativePath];
+  require.cache[nativePath] = {
+    id: nativePath,
+    filename: nativePath,
+    loaded: true,
+    exports: { isAvailable: () => false, extractText: async () => "" },
+  };
+  delete require.cache[pdfPath];
+  try {
+    const { extractPdf } = require(pdfPath);
+    await assert.rejects(
+      extractPdf({ uri: "content://resume.pdf", bytes: strToU8("%PDF") }),
+      /mobile build/,
+    );
+  } finally {
+    delete require.cache[pdfPath];
+    if (previousNative) require.cache[nativePath] = previousNative;
+    else delete require.cache[nativePath];
+  }
 });

@@ -191,7 +191,7 @@ export function ResumeScreen({
               <Text style={[st.footnote, { textAlign: "center" }]}>
                 {Platform.OS === "web"
                   ? "Selectable-text PDF, DOCX and UTF-8 TXT. No OCR."
-                  : "DOCX and UTF-8 TXT work here. For PDF, use the web app. No OCR."}
+                  : "Text-based PDF, DOCX and UTF-8 TXT. PDF needs the CareerPilot mobile build; Expo Go cannot extract PDFs. Scanned PDFs need OCR."}
               </Text>
             </View>
             {!!error && (
